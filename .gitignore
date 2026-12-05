@@ -1,0 +1,14 @@
+# ambiente Python
+.venv/
+__pycache__/
+*.pyc
+
+# dados locais do usuário (configuração, estado dos downloads, log, miniaturas)
+dados/
+
+# vídeos baixados, caso a pasta de destino fique dentro do projeto
+*.mp4
+*.m4a
+*.webm
+*.part
+*.ytdl

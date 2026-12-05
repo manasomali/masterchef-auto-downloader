@@ -1,0 +1,199 @@
+# MasterChef Auto Downloader
+
+Programa para Windows que baixa sozinho os episódios do **MasterChef** publicados em partes
+no canal [@MasterChefBrasilOficial](https://www.youtube.com/@MasterChefBrasilOficial), usando o
+[yt-dlp](https://github.com/yt-dlp/yt-dlp). Ele também junta as partes num único vídeo e, se você
+quiser, acelera o episódio para 1.25x.
+
+O episódio que passa na terça na Band (MasterChef Profissionais) sai no YouTube na quarta, por volta
+das 05:00, dividido em 5 partes:
+
+```
+EP. 09: 1/5 - DUELOS COM CAFÉ E REPRODUÇÃO MICHELIN | EP. 09 | TEMP. 06 | MASTERCHEF PROFISSIONAIS
+```
+
+Com o programa aberto, os episódios novos são baixados assim que aparecem no canal.
+
+![Tela de episódios](docs/screenshots/episodios.png)
+
+## Funcionalidades
+
+- **Download automático**: verifica o canal de tempos em tempos e baixa os episódios novos.
+- **Download manual**: lista os episódios a partir de uma data e baixa os que você escolher.
+- **Juntar partes**: as 5 partes viram um único `.mp4`, sem perder qualidade.
+- **Acelerar o vídeo**: 1.1x, 1.25x, 1.5x, 1.75x ou 2x, com o áudio no tom normal. Usa a placa de
+  vídeo (NVIDIA, Intel ou AMD) quando disponível.
+- **Escolher a data**: por calendário, digitando ou pelos atalhos de 7, 30 e 90 dias.
+- **Abrir os vídeos**: cada episódio baixado tem um botão que mostra o arquivo no Explorador.
+- **Bandeja do sistema**: roda em segundo plano, inicia com o Windows e avisa quando um episódio
+  fica pronto.
+- Reconhece **MasterChef Profissionais** e **MasterChef Brasil**, e ignora cortes, "A LIVE" e
+  outros vídeos do canal.
+- Tema escuro e claro.
+
+## Instalação
+
+### 1. Instale os pré-requisitos
+
+Abra o **PowerShell** e rode os comandos abaixo (pule os que você já tiver instalado):
+
+```powershell
+winget install Python.Python.3.13
+```
+
+```powershell
+winget install Gyan.FFmpeg
+```
+
+```powershell
+winget install OpenJS.NodeJS.LTS
+```
+
+- **Python 3.10 ou mais novo** roda o programa.
+- **ffmpeg** junta e acelera os vídeos.
+- **Node.js** é exigido pelo yt-dlp para baixar do YouTube. O Deno também serve.
+
+Depois de instalar, feche e abra o PowerShell de novo para que os comandos sejam encontrados.
+
+### 2. Baixe o projeto
+
+Com o Git:
+
+```powershell
+git clone https://github.com/manasomali/masterchef-auto-downloader.git
+```
+
+Sem o Git: na página do repositório, clique em **Code → Download ZIP** e extraia o arquivo.
+
+### 3. Instale o programa
+
+Dentro da pasta do projeto, dê dois cliques em **`instalar.bat`**. Ele cria um ambiente Python
+só para o programa e instala o yt-dlp e as outras dependências. Ao final, ele avisa se faltar o
+ffmpeg ou o Node.js.
+
+### 4. Abra o programa
+
+Dê dois cliques em **`iniciar.bat`**.
+
+## Como usar
+
+### Passo 1: configure
+
+Na tela **Configurações**, escolha a **pasta de destino**, a **qualidade** e quais **programas**
+baixar. As mudanças são salvas automaticamente.
+
+![Configurações](docs/screenshots/configuracoes.png)
+
+Ainda em Configurações, em **Vídeo final**, escolha se quer **juntar as partes** num arquivo só e
+se quer **acelerar** o episódio. A tela mostra qual codificador foi encontrado; com placa de vídeo,
+acelerar um episódio inteiro leva poucos minutos.
+
+![Vídeo final e automação](docs/screenshots/configuracoes-video.png)
+
+### Passo 2: baixe os episódios que já saíram
+
+1. Na tela **Episódios**, escolha a data inicial em **A partir de**: digite, use o calendário ou
+   clique num atalho.
+2. Clique em **Procurar**. Cada episódio aparece num cartão com o status e uma barrinha por parte
+   (verde = baixada, cinza = já está no YouTube, apagada = ainda não saiu).
+3. Clique em **Baixar pendentes** para baixar tudo o que falta. Para escolher, marque os cartões e
+   clique em **Baixar selecionados**.
+
+![Calendário](docs/screenshots/calendario.png)
+
+### Passo 3: deixe no automático
+
+Com **Download automático** ligado (canto inferior esquerdo), o programa verifica o canal a cada
+30 minutos e baixa os episódios novos sozinho. Por padrão ele espera as 5 partes estarem no YouTube
+antes de começar.
+
+Para não precisar lembrar de abrir o programa, ligue **Iniciar com o Windows** e
+**Iniciar minimizado** em Configurações. Com o automático ligado, o botão **X** só esconde a
+janela: o programa continua rodando na bandeja, perto do relógio. Para fechar de verdade, clique
+com o botão direito no ícone e escolha **Sair**.
+
+### Passo 4: assista
+
+Quando um episódio fica pronto, o Windows mostra um aviso e a barra de baixo ganha o botão
+**Mostrar arquivo**. Cada episódio baixado também tem o botão **Abrir**, e o botão de pasta no
+topo da tela abre a pasta dos vídeos.
+
+![Tema claro com episódio pronto](docs/screenshots/episodios-claro.png)
+
+Os vídeos ficam organizados assim:
+
+```
+D:\Videos\MasterChef\
+└── MasterChef Profissionais - Temporada 06\
+    ├── MasterChef Profissionais T06E09 - Duelos com Café e Reprodução Michelin [1.25x].mp4
+    └── partes\
+        ├── MasterChef Profissionais T06E09 - ... - Parte 1 de 5.mp4
+        └── ...
+```
+
+## Referência
+
+### Todas as opções
+
+| Opção | O que faz |
+|---|---|
+| Pasta de destino | Onde salvar. É criada uma subpasta por programa e temporada. |
+| Qualidade | Melhor disponível, 1080p, 720p ou 480p. |
+| Programas | MasterChef Profissionais, MasterChef Brasil e outros. |
+| Juntar partes em um único arquivo | Junta as partes sem recodificar. As partes ficam em `partes\`. |
+| Apagar as partes depois de juntar | Mantém só o arquivo completo. |
+| Acelerar o vídeo final | Acelera para a velocidade escolhida. O arquivo ganha o sufixo `[1.25x]`. |
+| Download automático / Verificar a cada | Verifica o canal a cada 15 min, 30 min, 1 h, 2 h ou 6 h. |
+| Esperar todas as partes | Só começa quando todas as partes estiverem no YouTube. |
+| Iniciar com o Windows / minimizado | Abre junto com o Windows, escondido na bandeja. |
+| Aparência | Escuro, Claro ou igual ao Windows (Sistema). |
+
+### Sem interface (Agendador de Tarefas)
+
+Para usar o Agendador de Tarefas do Windows no lugar do download automático, rode:
+
+```powershell
+.venv\Scripts\python.exe masterchef.pyw --uma-vez
+```
+
+Esse comando verifica o canal, baixa o que faltar e sai, usando as configurações salvas pela
+interface. O comando `masterchef.pyw --minimizado` abre o programa direto na bandeja.
+
+### Onde ficam os dados
+
+Tudo fica na pasta `dados\` do projeto, que não vai para o Git:
+
+| Arquivo | Conteúdo |
+|---|---|
+| `config.json` | Configurações. |
+| `estado.json` | O que já foi baixado e o cache das datas. Apague uma entrada para baixar de novo. |
+| `masterchef.log` | Histórico, também visível na tela **Atividade**. |
+| `miniaturas\` | Cache das miniaturas dos vídeos. |
+
+### Problemas comuns
+
+- **Os downloads pararam de funcionar.** O YouTube muda com frequência. Rode
+  `atualizar-yt-dlp.bat` para instalar a versão mais nova do yt-dlp.
+- **Aparece "ffmpeg não encontrado".** Instale o ffmpeg (`winget install Gyan.FFmpeg`) e abra o
+  programa de novo.
+- **Aviso sobre "JavaScript runtime".** Instale o Node.js (`winget install OpenJS.NodeJS.LTS`).
+- **Acelerar está lento.** Sem placa de vídeo compatível, o vídeo é recodificado pelo processador,
+  o que pode levar vários minutos por episódio.
+- **Aparece "O programa já está aberto".** Só uma cópia roda por vez. Procure o ícone na bandeja,
+  perto do relógio.
+
+## Como funciona
+
+1. Lista os vídeos mais recentes do canal com o yt-dlp, pedindo os títulos em português (sem isso,
+   o YouTube pode devolver a tradução automática em inglês).
+2. Reconhece as partes pelo título (`EP. 09: 1/5 - ...` ou `EP. 16 - 1/5: ...`) e agrupa por
+   programa, temporada e episódio.
+3. Busca a data de publicação de cada episódio e guarda em cache. O canal publica muitos cortes por
+   dia, então a busca vai mais fundo até chegar na data escolhida.
+4. Baixa as partes em H.264 + AAC, para que possam ser juntadas pelo ffmpeg sem recodificar.
+5. Se a opção estiver ligada, acelera o vídeo com `setpts`/`atempo`, mantendo o fps original.
+
+## Aviso
+
+Projeto pessoal, sem relação com a Band, o MasterChef ou o YouTube. Os vídeos pertencem aos seus
+detentores. Use o programa só para assistir aos episódios e respeite os termos de uso do YouTube.
