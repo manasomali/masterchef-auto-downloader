@@ -6,24 +6,43 @@ Uso:
   masterchef.pyw --uma-vez     sem interface: verifica, baixa o que faltar e sai
                                (útil para o Agendador de Tarefas do Windows)
   masterchef.pyw --criar-atalho  cria o atalho do programa na área de trabalho e sai
+
+No executável (MasterChef.exe) as opções são as mesmas.
 """
 
+import os
 import socket
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-LOCK_PORT = 47653  # impede duas cópias do programa baixando ao mesmo tempo
+# impede duas cópias do programa baixando ao mesmo tempo (a variável serve para testes)
+LOCK_PORT = int(os.environ.get("MASTERCHEF_LOCK_PORT") or 47653)
+# o instalador usa este nome para saber se o programa está aberto antes de atualizá-lo
+MUTEX_NAME = "MasterChefAutoDownloader"
+_mutex = None
 
 
-def _single_instance():
-    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    try:
-        s.bind(("127.0.0.1", LOCK_PORT))
-        s.listen(1)
-    except OSError:
-        return None
+def _single_instance(wait: float = 0):
+    """wait: ao reiniciar, espera a cópia anterior terminar de fechar."""
+    deadline = time.monotonic() + wait
+    while True:
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            s.bind(("127.0.0.1", LOCK_PORT))
+            s.listen(1)
+            break
+        except OSError:
+            s.close()
+            if time.monotonic() >= deadline:
+                return None
+            time.sleep(0.5)
+    if sys.platform == "win32":
+        import ctypes
+        global _mutex
+        _mutex = ctypes.windll.kernel32.CreateMutexW(None, False, MUTEX_NAME)  # type: ignore[attr-defined]
     return s
 
 
@@ -39,6 +58,8 @@ def run_once() -> int:
         with open(core.LOG_FILE, "a", encoding="utf-8") as f:
             f.write(line + "\n")
 
+    from masterchef import __version__, updates
+    log(f"MasterChef Auto Downloader {__version__} · yt-dlp {updates.ytdlp_version()}")
     cfg = core.load_config()
     from_date = dt.date.fromisoformat(cfg["from_date"]) if cfg.get("from_date") else None
     core.auto_cycle(core.Downloader(cfg, core.State(), log), from_date)
@@ -63,7 +84,7 @@ def main() -> int:
     args = {a.lower() for a in sys.argv[1:]}
     if "--criar-atalho" in args:  # não precisa da trava: funciona com o programa aberto
         return create_shortcut()
-    lock = _single_instance()
+    lock = _single_instance(wait=20 if "--reiniciar" in args else 0)
     if lock is None:
         if "--uma-vez" in args:
             print("O programa já está aberto; ele mesmo fará os downloads.")

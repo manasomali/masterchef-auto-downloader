@@ -12,3 +12,7 @@ dados/
 *.webm
 *.part
 *.ytdl
+
+# executável e instalador gerados por instalador/build.ps1
+build/
+dist/

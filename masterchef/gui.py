@@ -8,14 +8,17 @@ import os
 import queue
 import subprocess
 import threading
+import time
 import tkinter as tk
+import webbrowser
 from pathlib import Path
 from tkinter import filedialog, messagebox
 
 import customtkinter as ctk
 from PIL import Image, ImageDraw, ImageFont
 
-from . import core, startup
+from . import __version__, core, startup, updates
+from .paths import FROZEN
 
 try:  # ícone na bandeja do sistema (opcional)
     import pystray
@@ -405,6 +408,8 @@ class App:
         root.after(100, self._poll_queue)
         root.after(1000, self._tick_status)
         threading.Thread(target=self._detect_encoder, daemon=True).start()
+        threading.Thread(target=self._update_loop, daemon=True).start()
+        self.log(f"MasterChef Auto Downloader {__version__} · yt-dlp {updates.ytdlp_version()}")
 
         self._setup_tray()
         if minimized or self.cfg.get("start_minimized"):
@@ -881,6 +886,31 @@ class App:
         row.pack(fill="x")
         ctk.CTkSwitch(row.right, text="", width=46, variable=self.v_minimized, onvalue=True, offvalue=False,
                       command=self.save_settings).pack()
+
+        # --- sobre
+        body = section(scroll, "Sobre", f"MasterChef Auto Downloader {__version__}")
+        row = SettingRow(body, "Versão do programa", "Avisa aqui quando sair uma versão nova no GitHub")
+        row.pack(fill="x")
+        self.v_app_update = tk.StringVar(value="Você está na versão mais recente")
+        ctk.CTkLabel(row.right, textvariable=self.v_app_update, font=font(12),
+                     text_color=MUTED).pack(side="left")
+        self.b_app_update = ctk.CTkButton(row.right, text="Baixar", width=90, height=32,
+                                          corner_radius=10, font=font(13),
+                                          command=lambda: webbrowser.open(updates.APP_RELEASES))
+        divider(body)
+        row = SettingRow(body, "yt-dlp", "Atualizado sozinho quando sai uma versão nova, já que o "
+                         "YouTube muda com frequência" if FROZEN else
+                         "Se os downloads pararem de funcionar, rode atualizar-yt-dlp.bat")
+        row.pack(fill="x")
+        self.v_ytdlp = tk.StringVar(value=f"Versão {updates.ytdlp_version()}")
+        ctk.CTkLabel(row.right, textvariable=self.v_ytdlp, font=font(12),
+                     text_color=MUTED).pack(side="left")
+        self.b_ytdlp = ctk.CTkButton(row.right, text="Verificar", width=90, height=32,
+                                     corner_radius=10, font=font(13), fg_color=SECONDARY,
+                                     hover_color=SECONDARY_HOVER, text_color=TEXT,
+                                     command=self.on_update_ytdlp)
+        if FROZEN:
+            self.b_ytdlp.pack(side="left", padx=(12, 0))
         return page
 
     # ------------------------------------------------------------------ página: atividade
@@ -1086,6 +1116,63 @@ class App:
         hint = "rápido" if enc != "libx264" else "pode demorar alguns minutos por episódio"
         self.queue.put(("encoder", f"Codificador: {name} ({hint})"))
 
+    # ------------------------------------------------------------------ atualizações
+
+    def _update_loop(self) -> None:
+        time.sleep(20)  # deixa o programa abrir e a primeira verificação começar
+        told_app = False
+        while True:
+            try:
+                version = updates.update_yt_dlp(self.log)
+                if version:
+                    self.queue.put(("ytdlp", version))
+            except Exception as exc:  # noqa: BLE001
+                self.log(f"Não foi possível atualizar o yt-dlp: {exc}")
+            if not told_app:
+                newer = updates.newer_app_version()
+                if newer:
+                    told_app = True
+                    self.queue.put(("app_update", newer))
+                    self.log(f"Nova versão do programa disponível: {newer} "
+                             f"(Configurações → Sobre).")
+            time.sleep(3600)
+
+    def on_update_ytdlp(self) -> None:
+        if self.b_ytdlp.cget("text") == "Reiniciar":
+            self.restart()
+            return
+        self.b_ytdlp.configure(state="disabled", text="Verificando")
+
+        def run():
+            try:
+                version = updates.update_yt_dlp(self.log, force=True)
+            except Exception as exc:  # noqa: BLE001
+                self.log(f"Não foi possível atualizar o yt-dlp: {exc}")
+                version = None
+            self.queue.put(("ytdlp", version))
+
+        threading.Thread(target=run, daemon=True).start()
+
+    def _on_ytdlp_update(self, version: str | None) -> None:
+        if version:
+            self.log(f"yt-dlp {version} baixado. Ele passa a ser usado quando o programa for "
+                     "reaberto (Configurações → Sobre → Reiniciar).")
+            self.v_ytdlp.set(f"Versão {updates.ytdlp_version()} → {version}")
+            self.b_ytdlp.configure(state="normal", text="Reiniciar", fg_color=ACCENT,
+                                   hover_color=ACCENT_HOVER, text_color="#FFFFFF")
+        elif self.b_ytdlp.cget("text") == "Verificando":
+            self.v_ytdlp.set(f"Versão {updates.ytdlp_version()} (a mais recente)")
+            self.b_ytdlp.configure(state="normal", text="Verificar")
+
+    def restart(self) -> None:
+        if self.busy and not messagebox.askyesno(
+                "Reiniciar", "Há um download em andamento. Reiniciar mesmo assim?"):
+            return
+        exe, args = startup.launch_target()
+        cmd = [str(exe)] + ([args.strip('"')] if args else []) + ["--reiniciar"]
+        subprocess.Popen(cmd, cwd=str(core.APP_DIR), creationflags=core.NO_WINDOW)
+        self.quit()
+
     def _from_date(self) -> dt.date | None:
         try:
             return core.parse_date_br(self.v_from.get())
@@ -1153,6 +1240,11 @@ class App:
                     self._notify(*payload)
                 elif kind == "done":
                     self._on_worker_done(payload)
+                elif kind == "ytdlp":
+                    self._on_ytdlp_update(payload)
+                elif kind == "app_update":
+                    self.v_app_update.set(f"Versão {payload} disponível")
+                    self.b_app_update.pack(side="left", padx=(12, 0))
         except queue.Empty:
             pass
         self.root.after(100, self._poll_queue)

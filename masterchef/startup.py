@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from .core import APP_DIR, NO_WINDOW
+from .paths import FROZEN
 
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 VALUE_NAME = "MasterChefAutoDownloader"
@@ -21,8 +22,16 @@ def _pythonw() -> Path:
     return pythonw if pythonw.exists() else exe
 
 
+def launch_target() -> tuple[Path, str]:
+    """Programa a abrir e seus argumentos: o executável, ou o pythonw.exe com o script."""
+    if FROZEN:
+        return Path(sys.executable), ""
+    return _pythonw(), '"' + str(APP_DIR / "masterchef.pyw") + '"'
+
+
 def _command() -> str:
-    return f'"{_pythonw()}" "{APP_DIR / "masterchef.pyw"}" --minimizado'
+    exe, args = launch_target()
+    return " ".join(x for x in (f'"{exe}"', args, "--minimizado") if x)
 
 
 def is_enabled() -> bool:
@@ -60,14 +69,14 @@ def create_desktop_shortcut(icon: Path | None = None) -> Path:
     Usa a pasta real da área de trabalho, que pode estar no OneDrive."""
     if sys.platform != "win32":
         raise OSError("Disponível apenas no Windows")
-    arguments = '"' + str(APP_DIR / "masterchef.pyw") + '"'
+    target, arguments = launch_target()
     icon_location = f"{icon},0"
     lines = [
         "[Console]::OutputEncoding = [Text.Encoding]::UTF8",
         "$desk = [Environment]::GetFolderPath('Desktop')",
         f"$path = Join-Path $desk {_ps_quote(SHORTCUT_NAME)}",
         "$lnk = (New-Object -ComObject WScript.Shell).CreateShortcut($path)",
-        f"$lnk.TargetPath = {_ps_quote(_pythonw())}",
+        f"$lnk.TargetPath = {_ps_quote(target)}",
         f"$lnk.Arguments = {_ps_quote(arguments)}",
         f"$lnk.WorkingDirectory = {_ps_quote(APP_DIR)}",
         "$lnk.Description = 'Baixa automaticamente os episódios do MasterChef do YouTube'",

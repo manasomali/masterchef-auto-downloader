@@ -15,10 +15,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-import yt_dlp
+from .paths import APP_DIR, DATA_DIR, bundled  # noqa: F401  (APP_DIR é usado via core)
+from .updates import load_yt_dlp
 
-APP_DIR = Path(__file__).resolve().parent.parent
-DATA_DIR = APP_DIR / "dados"
+yt_dlp = load_yt_dlp()
+
 CONFIG_FILE = DATA_DIR / "config.json"
 STATE_FILE = DATA_DIR / "estado.json"
 LOG_FILE = DATA_DIR / "masterchef.log"
@@ -261,6 +262,13 @@ class _YdlLogger:
         self.log(f"Erro: {msg}")
 
 
+def _js_runtimes() -> dict:
+    """O yt-dlp precisa de um interpretador de JavaScript para o YouTube. O executável traz o
+    Deno; pelo código-fonte, usa o Deno ou o Node.js instalado no computador."""
+    deno = bundled("deno")
+    return {"deno": {"path": deno}} if deno else {"deno": {}, "node": {}}
+
+
 def _base_opts(log: Logger) -> dict:
     return {
         "quiet": True,
@@ -268,7 +276,7 @@ def _base_opts(log: Logger) -> dict:
         "logger": _YdlLogger(log),
         # força títulos em português (sem isso o YouTube pode devolver a tradução automática)
         "extractor_args": {"youtube": {"lang": ["pt"]}},
-        "js_runtimes": {"deno": {}, "node": {}},
+        "js_runtimes": _js_runtimes(),
         "http_headers": {"Accept-Language": "pt-BR,pt;q=0.9"},
     }
 
@@ -277,7 +285,7 @@ def find_ffmpeg(cfg: dict) -> str | None:
     custom = cfg.get("ffmpeg_path") or ""
     if custom and Path(custom).exists():
         return custom
-    return shutil.which("ffmpeg")
+    return bundled("ffmpeg") or shutil.which("ffmpeg")
 
 
 NO_WINDOW = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
