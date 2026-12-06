@@ -86,6 +86,9 @@ DEFAULT_CONFIG = {
     "from_date": (dt.date.today() - dt.timedelta(days=7)).isoformat(),
     "auto_enabled": True,
     "check_interval_min": 30,
+    # dias em que a verificação automática roda (0 = segunda ... 6 = domingo).
+    # Quarta é o dia em que o episódio de terça sai; quinta serve de repescagem.
+    "auto_weekdays": [2, 3],
     "only_complete": True,
     "shows": {"MasterChef Profissionais": True, "MasterChef Brasil": False, OTHER_SHOWS: False},
     "scan_limit": 150,
@@ -751,6 +754,28 @@ class Downloader:
                 self.log(f"Erro ao baixar {ep.label}: {exc}")
         self.progress("", 0)
         return eps
+
+
+WEEKDAY_NAMES = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"]
+
+
+def next_check_time(now: dt.datetime, delay: dt.timedelta,
+                    weekdays: list[int] | set[int]) -> dt.datetime | None:
+    """Próxima verificação automática: daqui a `delay`, se cair num dia permitido;
+    senão, logo no começo do próximo dia permitido. None se nenhum dia estiver marcado."""
+    days = {int(d) % 7 for d in weekdays}
+    if not days:
+        return None
+    candidate = now + delay
+    if candidate.weekday() in days:
+        return candidate
+    for i in range(1, 8):
+        day = (now + dt.timedelta(days=i)).date()
+        if day.weekday() in days:
+            start = dt.datetime.combine(day, dt.time(0, 1))
+            if start > now:
+                return start
+    return None
 
 
 def auto_cycle(dl: Downloader, from_date: dt.date | None) -> list[Episode]:

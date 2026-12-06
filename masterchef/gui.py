@@ -179,7 +179,9 @@ class SettingRow(ctk.CTkFrame):
                                  justify="left", wraplength=520)
         if desc:
             self.desc.grid(row=1, column=0, sticky="w")
-        self.right = ctk.CTkFrame(self, fg_color="transparent")
+        # width/height 0: se a linha não tiver controle à direita, o quadro vazio não ocupa
+        # espaço (o padrão do CTkFrame seria 200x200)
+        self.right = ctk.CTkFrame(self, fg_color="transparent", width=0, height=0)
         self.right.grid(row=0, column=1, rowspan=2, sticky="e", padx=(16, 0))
 
 
@@ -359,7 +361,6 @@ class App:
         self.selected: dict[str, tk.BooleanVar] = {}
         self.cards: dict[str, dict] = {}
         self.thumbs: dict[str, ctk.CTkImage] = {}
-        self.auto_job: str | None = None
         self.next_check: dt.datetime | None = None
         self.tray = None
         self.done_this_run: list[str] = []
@@ -839,6 +840,23 @@ class App:
                                              command=lambda _v: self._on_auto_toggle())
         self.om_interval.pack()
         divider(body)
+        row = SettingRow(body, "Dias da verificação",
+                         "Só verifica o canal nesses dias. Os botões da tela Episódios "
+                         "funcionam em qualquer dia.")
+        row.pack(fill="x")
+        days_box = ctk.CTkFrame(body, fg_color="transparent")
+        days_box.pack(anchor="w", pady=(10, 0))
+        self.weekday_buttons: list[ctk.CTkButton] = []
+        self.auto_days: set[int] = set()
+        for i, name in enumerate(["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"]):
+            b = ctk.CTkButton(days_box, text=name, width=52, height=32, corner_radius=10,
+                              font=font(12, "bold"), command=lambda i=i: self._toggle_day(i))
+            b.pack(side="left", padx=(0, 6))
+            self.weekday_buttons.append(b)
+        self.v_days_hint = tk.StringVar()
+        ctk.CTkLabel(body, textvariable=self.v_days_hint, font=font(11), text_color=MUTED,
+                     anchor="w").pack(fill="x", pady=(6, 0))
+        divider(body)
         self.v_complete = tk.BooleanVar()
         row = SettingRow(body, "Esperar todas as partes",
                          "Só começa quando as 5 partes estiverem no YouTube")
@@ -970,6 +988,8 @@ class App:
             INTERVALS[label] = minutes
             self.om_interval.configure(values=list(INTERVALS))
         self.v_interval.set(label)
+        self.auto_days = {int(d) % 7 for d in c.get("auto_weekdays", [2, 3])}
+        self._refresh_days()
         self.v_startup.set(startup.is_enabled())
         self.v_minimized.set(c["start_minimized"])
         mode = c.get("appearance", "dark")
@@ -1018,6 +1038,7 @@ class App:
         c["only_complete"] = self.v_complete.get()
         c["auto_enabled"] = self.v_auto.get()
         c["check_interval_min"] = INTERVALS.get(self.v_interval.get(), 30)
+        c["auto_weekdays"] = sorted(self.auto_days)
         c["start_minimized"] = self.v_minimized.get()
         c["appearance"] = APPEARANCE.get(self.v_appearance.get(), "dark")
         core.save_config(c)
@@ -1032,6 +1053,7 @@ class App:
 
     def _on_auto_toggle(self) -> None:
         self.save_settings()
+        self._refresh_days()
         if self.v_auto.get():
             self.schedule_auto()
         else:
@@ -1279,20 +1301,49 @@ class App:
     # ------------------------------------------------------------------ automático
 
     def schedule_auto(self, delay_s: int | None = None) -> None:
-        self.cancel_auto()
+        """Marca a próxima verificação automática, só em dias selecionados. Quem dispara é o
+        relógio em _tick_status (funciona mesmo se o PC dormir no meio do caminho)."""
         if delay_s is None:
             delay_s = max(5, int(self.cfg.get("check_interval_min", 30))) * 60
-        self.next_check = dt.datetime.now() + dt.timedelta(seconds=delay_s)
-        self.auto_job = self.root.after(delay_s * 1000, self._auto_run)
+        self.next_check = core.next_check_time(dt.datetime.now(), dt.timedelta(seconds=delay_s),
+                                               self.auto_days)
 
     def cancel_auto(self) -> None:
-        if self.auto_job:
-            self.root.after_cancel(self.auto_job)
-        self.auto_job = None
         self.next_check = None
 
+    def _toggle_day(self, day: int) -> None:
+        self.auto_days ^= {day}
+        self._refresh_days()
+        self.save_settings()
+        if self.v_auto.get():
+            self.schedule_auto()
+
+    def _refresh_days(self) -> None:
+        for i, b in enumerate(self.weekday_buttons):
+            on = i in self.auto_days
+            b.configure(fg_color=ACCENT if on else FIELD,
+                        hover_color=ACCENT_HOVER if on else SECONDARY_HOVER,
+                        text_color="#FFFFFF" if on else MUTED)
+        days = [core.WEEKDAY_NAMES[d] for d in sorted(self.auto_days)]
+        if not days:
+            self.v_days_hint.set("Nenhum dia marcado: a verificação automática não vai rodar.")
+        elif len(days) == 7:
+            self.v_days_hint.set(f"Verifica todos os dias, a cada {self.v_interval.get()}.")
+        else:
+            nomes = days[0] if len(days) == 1 else ", ".join(days[:-1]) + " e " + days[-1]
+            self.v_days_hint.set(f"Verifica a cada {self.v_interval.get()}, só em: {nomes}.")
+
+    @staticmethod
+    def _when(t: dt.datetime) -> str:
+        today = dt.date.today()
+        if t.date() == today:
+            return f"hoje às {t:%H:%M}"
+        if t.date() == today + dt.timedelta(days=1):
+            return f"amanhã às {t:%H:%M}"
+        return f"{core.WEEKDAY_NAMES[t.weekday()]} ({t:%d/%m}) às {t:%H:%M}"
+
     def _auto_run(self) -> None:
-        self.auto_job = None
+        self.next_check = None
         if not self.v_auto.get():
             return
         if self.busy:
@@ -1308,12 +1359,18 @@ class App:
             self.schedule_auto()
 
     def _tick_status(self) -> None:
+        if self.v_auto.get() and self.next_check and not self.busy \
+                and dt.datetime.now() >= self.next_check:
+            self._auto_run()
         if self.v_auto.get():
             self.auto_dot.configure(text_color="#22C55E")
             if self.busy:
                 txt = "Trabalhando agora..."
             elif self.next_check:
-                txt = f"Próxima verificação às {self.next_check:%H:%M}"
+                txt = f"Próxima verificação: {self._when(self.next_check)}"
+            elif not self.auto_days:
+                self.auto_dot.configure(text_color="#F59E0B")
+                txt = "Nenhum dia marcado em Configurações"
             else:
                 txt = "Ativo"
         else:

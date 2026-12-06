@@ -103,9 +103,19 @@ acelerar um episódio inteiro leva poucos minutos.
 
 ### Passo 3: deixe no automático
 
-Com **Download automático** ligado (canto inferior esquerdo), o programa verifica o canal a cada
-30 minutos e baixa os episódios novos sozinho. Por padrão ele espera as 5 partes estarem no YouTube
-antes de começar.
+Com **Download automático** ligado (canto inferior esquerdo), o programa verifica o canal e baixa
+os episódios novos sozinho. Em Configurações → **Automação** você escolhe:
+
+- **Verificar a cada**: de quanto em quanto tempo ele olha o canal (padrão 30 minutos).
+- **Dias da verificação**: em quais dias da semana ele verifica. O padrão é **quarta** (dia em que
+  o episódio de terça sai) e **quinta** (repescagem, caso o computador estivesse desligado ou as
+  partes tenham atrasado). Nos outros dias o programa fica parado, sem acessar o YouTube. A
+  próxima verificação aparece no canto inferior esquerdo.
+- **Esperar todas as partes**: por padrão ele só começa quando as 5 partes estiverem no YouTube.
+
+Os botões da tela Episódios funcionam em qualquer dia.
+
+![Automação com os dias da semana](docs/screenshots/automacao.png)
 
 Para não precisar lembrar de abrir o programa, ligue **Iniciar com o Windows** e
 **Iniciar minimizado** em Configurações. Com o automático ligado, o botão **X** só esconde a
@@ -144,6 +154,7 @@ D:\Videos\MasterChef\
 | Apagar as partes depois de juntar | Mantém só o arquivo completo. |
 | Acelerar o vídeo final | Acelera para a velocidade escolhida. O arquivo ganha o sufixo `[1.25x]`. |
 | Download automático / Verificar a cada | Verifica o canal a cada 15 min, 30 min, 1 h, 2 h ou 6 h. |
+| Dias da verificação | Dias da semana em que a verificação automática roda (padrão: quarta e quinta). |
 | Esperar todas as partes | Só começa quando todas as partes estiverem no YouTube. |
 | Iniciar com o Windows / minimizado | Abre junto com o Windows, escondido na bandeja. |
 | Aparência | Escuro, Claro ou igual ao Windows (Sistema). |
