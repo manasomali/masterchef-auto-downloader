@@ -16,3 +16,6 @@ dados/
 # executável e instalador gerados por instalador/build.ps1
 build/
 dist/
+
+# áudios intermediários da narração (o narracao.py recria a partir dos .mp3)
+marketing/video/narracao/*.wav
