@@ -16,6 +16,10 @@ Com o programa aberto, os episódios novos são baixados assim que aparecem no c
 
 ![Tela de episódios](docs/screenshots/episodios.png)
 
+### Veja em 36 segundos
+
+<img src="docs/video-tiktok.webp" alt="Vídeo mostrando o programa: acha os episódios, baixa as 5 partes, junta, acelera e avisa quando está pronto" width="300">
+
 ## Funcionalidades
 
 - **Download automático**: verifica o canal de tempos em tempos e baixa os episódios novos.
