@@ -16,5 +16,11 @@ where ffmpeg >nul 2>nul || echo AVISO: ffmpeg nao encontrado. Instale com:  wing
 where node >nul 2>nul || where deno >nul 2>nul || echo AVISO: instale Node.js ou Deno - o YouTube exige um runtime JavaScript.
 
 echo.
-echo Pronto! Abra o programa com "iniciar.bat".
+choice /C SN /M "Criar atalho na area de trabalho"
+if errorlevel 2 goto sem_atalho
+".venv\Scripts\python.exe" masterchef.pyw --criar-atalho
+:sem_atalho
+
+echo.
+echo Pronto! Abra o programa pelo atalho na area de trabalho ou com "iniciar.bat".
 pause

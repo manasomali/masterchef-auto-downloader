@@ -98,6 +98,15 @@ def app_icon(size: int = 256) -> Image.Image:
     return img
 
 
+def ensure_icon_file() -> Path:
+    """Gera dados/icone.ico (janela, barra de tarefas e atalho) se ainda não existir."""
+    ico = core.DATA_DIR / "icone.ico"
+    if not ico.exists():
+        core.DATA_DIR.mkdir(parents=True, exist_ok=True)
+        app_icon(256).save(ico, sizes=[(16, 16), (32, 32), (48, 48), (64, 64), (256, 256)])
+    return ico
+
+
 def write_theme() -> Path:
     """Cria um tema do CustomTkinter com a cor de destaque do programa."""
     base = Path(ctk.__file__).parent / "assets" / "themes" / "blue.json"
@@ -405,11 +414,7 @@ class App:
 
     def _set_icon(self) -> None:
         try:
-            ico = core.DATA_DIR / "icone.ico"
-            if not ico.exists():
-                core.DATA_DIR.mkdir(parents=True, exist_ok=True)
-                app_icon(256).save(ico, sizes=[(16, 16), (32, 32), (48, 48), (64, 64), (256, 256)])
-            self.root.iconbitmap(str(ico))
+            self.root.iconbitmap(str(ensure_icon_file()))
         except (OSError, tk.TclError):
             pass
 

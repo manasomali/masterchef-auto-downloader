@@ -5,6 +5,7 @@ Uso:
   masterchef.pyw --minimizado  abre escondido (bandeja do sistema)
   masterchef.pyw --uma-vez     sem interface: verifica, baixa o que faltar e sai
                                (útil para o Agendador de Tarefas do Windows)
+  masterchef.pyw --criar-atalho  cria o atalho do programa na área de trabalho e sai
 """
 
 import socket
@@ -44,8 +45,24 @@ def run_once() -> int:
     return 0
 
 
+def create_shortcut() -> int:
+    from masterchef import gui, startup
+
+    if sys.stdout and hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    try:
+        path = startup.create_desktop_shortcut(gui.ensure_icon_file())
+    except OSError as exc:
+        print(f"Não foi possível criar o atalho: {exc}")
+        return 1
+    print(f"Atalho criado: {path}")
+    return 0
+
+
 def main() -> int:
     args = {a.lower() for a in sys.argv[1:]}
+    if "--criar-atalho" in args:  # não precisa da trava: funciona com o programa aberto
+        return create_shortcut()
     lock = _single_instance()
     if lock is None:
         if "--uma-vez" in args:

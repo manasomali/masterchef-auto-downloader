@@ -69,11 +69,22 @@ Sem o Git: na página do repositório, clique em **Code → Download ZIP** e ext
 
 Dentro da pasta do projeto, dê dois cliques em **`instalar.bat`**. Ele cria um ambiente Python
 só para o programa e instala o yt-dlp e as outras dependências. Ao final, ele avisa se faltar o
-ffmpeg ou o Node.js.
+ffmpeg ou o Node.js e pergunta se você quer um **atalho na área de trabalho** (responda `S`).
 
 ### 4. Abra o programa
 
-Dê dois cliques em **`iniciar.bat`**.
+Dê dois cliques no atalho **MasterChef Auto Downloader** na área de trabalho ou em
+**`iniciar.bat`**.
+
+Para criar o atalho depois (ou recriá-lo, se você mover a pasta do projeto), rode na pasta do
+projeto:
+
+```powershell
+.venv\Scripts\python.exe masterchef.pyw --criar-atalho
+```
+
+Para fixar o programa no menu Iniciar ou na barra de tarefas, clique com o botão direito no atalho
+e escolha **Fixar em Iniciar** ou **Fixar na barra de tarefas**.
 
 ## Como usar
 

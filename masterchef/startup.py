@@ -1,22 +1,28 @@
-"""Liga/desliga a inicialização automática com o Windows (HKCU\\...\\Run)."""
+"""Integração com o Windows: iniciar junto com o sistema (HKCU\\...\\Run) e atalho na
+área de trabalho."""
 
 from __future__ import annotations
 
+import subprocess
 import sys
 from pathlib import Path
 
-from .core import APP_DIR
+from .core import APP_DIR, NO_WINDOW
 
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 VALUE_NAME = "MasterChefAutoDownloader"
+SHORTCUT_NAME = "MasterChef Auto Downloader.lnk"
+
+
+def _pythonw() -> Path:
+    """pythonw.exe abre o programa sem janela de console."""
+    exe = Path(sys.executable)
+    pythonw = exe.with_name("pythonw.exe")
+    return pythonw if pythonw.exists() else exe
 
 
 def _command() -> str:
-    exe = Path(sys.executable)
-    pythonw = exe.with_name("pythonw.exe")
-    if pythonw.exists():
-        exe = pythonw
-    return f'"{exe}" "{APP_DIR / "masterchef.pyw"}" --minimizado'
+    return f'"{_pythonw()}" "{APP_DIR / "masterchef.pyw"}" --minimizado'
 
 
 def is_enabled() -> bool:
@@ -43,3 +49,35 @@ def set_enabled(enabled: bool) -> None:
                 winreg.DeleteValue(k, VALUE_NAME)
             except FileNotFoundError:
                 pass
+
+
+def _ps_quote(value) -> str:
+    return "'" + str(value).replace("'", "''") + "'"
+
+
+def create_desktop_shortcut(icon: Path | None = None) -> Path:
+    """Cria (ou atualiza) o atalho do programa na área de trabalho do usuário.
+    Usa a pasta real da área de trabalho, que pode estar no OneDrive."""
+    if sys.platform != "win32":
+        raise OSError("Disponível apenas no Windows")
+    arguments = '"' + str(APP_DIR / "masterchef.pyw") + '"'
+    icon_location = f"{icon},0"
+    lines = [
+        "[Console]::OutputEncoding = [Text.Encoding]::UTF8",
+        "$desk = [Environment]::GetFolderPath('Desktop')",
+        f"$path = Join-Path $desk {_ps_quote(SHORTCUT_NAME)}",
+        "$lnk = (New-Object -ComObject WScript.Shell).CreateShortcut($path)",
+        f"$lnk.TargetPath = {_ps_quote(_pythonw())}",
+        f"$lnk.Arguments = {_ps_quote(arguments)}",
+        f"$lnk.WorkingDirectory = {_ps_quote(APP_DIR)}",
+        "$lnk.Description = 'Baixa automaticamente os episódios do MasterChef do YouTube'",
+    ]
+    if icon and Path(icon).exists():
+        lines.append(f"$lnk.IconLocation = {_ps_quote(icon_location)}")
+    lines += ["$lnk.Save()", "Write-Output $path"]
+    r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", "; ".join(lines)],
+                       capture_output=True, encoding="utf-8", errors="replace",
+                       creationflags=NO_WINDOW)
+    if r.returncode != 0:
+        raise OSError((r.stderr or r.stdout).strip() or "falha ao criar o atalho")
+    return Path(r.stdout.strip().splitlines()[-1])
